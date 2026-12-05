@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureVoice — Smart Finger Communication</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">🤟</span>
+      <div>
+        <h1>GestureVoice</h1>
+        <p class="subtitle">Smart Finger Gesture Speech Assistant</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-pill" id="modelStatus" role="status" aria-live="polite">
+        <span class="dot"></span>
+        <span class="status-text">Initializing AI...</span>
+      </div>
+      <button id="themeToggle" class="btn btn-secondary" title="Toggle High-Contrast Light/Dark Theme">
+        ☀️ Light Mode
+      </button>
+      <button id="sosButton" class="btn btn-danger" title="Speak Emergency Alert Immediately">
+        🆘 SOS Help
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Camera, Live Detection & Sentence Builder -->
+    <section class="camera-panel" aria-label="Camera and Live Gesture Detection">
+      <div class="camera-stage">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+
+        <!-- Dwell Progress & Detected Gesture HUD -->
+        <div class="hud-overlay">
+          <div class="dwell-badge" id="dwellBadge">
+            <svg class="dwell-ring" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="ring-bg" cx="32" cy="32" r="27" />
+              <circle class="ring-progress" id="dwellProgressCircle" cx="32" cy="32" r="27" />
+            </svg>
+            <span class="dwell-emoji" id="hudEmoji">✋</span>
+          </div>
+          <div class="hud-text">
+            <div class="hud-gesture-name" id="hudGestureName">Show a hand gesture</div>
+            <div class="hud-phrase" id="hudPhrase">Hold steady to speak</div>
+          </div>
+        </div>
+
+        <!-- Camera Start / Permission Prompt -->
+        <div class="camera-placeholder" id="cameraPlaceholder">
+          <div class="placeholder-card">
+            <span class="placeholder-icon">📷</span>
+            <h2>Camera Ready</h2>
+            <p>Allow camera access to translate finger gestures into spoken words in real time.</p>
+            <button id="startCameraBtn" class="btn btn-primary btn-lg">Start Camera</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Finger State Indicators -->
+      <div class="finger-bar" aria-label="Detected Finger States">
+        <span class="finger-label">Fingers:</span>
+        <span class="finger-chip" id="f-thumb">Thumb</span>
+        <span class="finger-chip" id="f-index">Index</span>
+        <span class="finger-chip" id="f-middle">Middle</span>
+        <span class="finger-chip" id="f-ring">Ring</span>
+        <span class="finger-chip" id="f-pinky">Pinky</span>
+        <div class="camera-controls-inline">
+          <button id="toggleCameraBtn" class="btn btn-sm btn-secondary" disabled>Pause Camera</button>
+          <button id="mirrorBtn" class="btn btn-sm btn-secondary" title="Flip camera horizontally">Mirror: On</button>
+        </div>
+      </div>
+
+      <!-- Spoken Output & Sentence Builder -->
+      <div class="speech-box" aria-live="polite">
+        <div class="speech-box-header">
+          <div class="mode-tabs" role="tablist" aria-label="Speech Mode">
+            <button class="mode-tab active" id="modeInstantBtn" role="tab" aria-selected="true">
+              ⚡ Instant Speak
+            </button>
+            <button class="mode-tab" id="modeSentenceBtn" role="tab" aria-selected="false">
+              💬 Sentence Builder
+            </button>
+          </div>
+          <button id="repeatLastBtn" class="btn btn-sm btn-secondary" title="Repeat last spoken phrase">
+            🔊 Repeat
+          </button>
+        </div>
+
+        <div id="instantOutput" class="spoken-banner">
+          <span class="spoken-label">Last Spoken:</span>
+          <span id="lastSpokenText" class="spoken-text">Nothing spoken yet</span>
+        </div>
+
+        <div id="sentenceBuilder" class="sentence-builder hidden">
+          <div class="sentence-tokens" id="sentenceTokens">
+            <span class="sentence-placeholder">Hold gestures to add words to your sentence...</span>
+          </div>
+          <div class="sentence-actions">
+            <button id="speakSentenceBtn" class="btn btn-primary">🔊 Speak Sentence</button>
+            <button id="undoTokenBtn" class="btn btn-secondary">⌫ Undo</button>
+            <button id="clearSentenceBtn" class="btn btn-secondary">Clear</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Gesture Cards, Settings & History -->
+    <aside class="side-panel">
+      <!-- Settings Accordion / Card -->
+      <section class="card settings-card" aria-label="Voice and Sensitivity Settings">
+        <h2>Voice &amp; Smart Dwell</h2>
+        <div class="settings-grid">
+          <label class="field">
+            <span>Voice</span>
+            <select id="voiceSelect"></select>
+          </label>
+          <label class="field">
+            <span>Hold Time: <strong id="dwellValueLabel">0.8s</strong></span>
+            <input type="range" id="dwellSlider" min="300" max="2000" step="100" value="800" />
+          </label>
+          <label class="field">
+            <span>Speech Speed: <strong id="rateValueLabel">1.0x</strong></span>
+            <input type="range" id="rateSlider" min="0.6" max="1.5" step="0.1" value="1.0" />
+          </label>
+          <label class="field checkbox-field">
+            <input type="checkbox" id="chimeToggle" checked />
+            <span>Play subtle chime before speaking</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Gesture Vocabulary Grid -->
+      <section class="card vocabulary-card" aria-label="Gesture Vocabulary">
+        <div class="card-header-row">
+          <h2>Gesture Dictionary</h2>
+          <button id="resetPhrasesBtn" class="btn btn-sm btn-secondary" title="Restore default phrases">
+            Reset Defaults
+          </button>
+        </div>
+        <p class="helper-text">Hold a gesture in front of the camera, or tap any card to speak immediately. Click ✏️ to customize.</p>
+        <div id="gestureGrid" class="gesture-grid"></div>
+      </section>
+
+      <!-- Recent History -->
+      <section class="card history-card" aria-label="Spoken History">
+        <div class="card-header-row">
+          <h2>Recent Speech</h2>
+          <button id="clearHistoryBtn" class="btn btn-sm btn-secondary">Clear</button>
+        </div>
+        <ul id="historyList" class="history-list">
+          <li class="history-empty">Spoken phrases will appear here.</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Edit Phrase Modal -->
+  <dialog id="editDialog" class="modal">
+    <form method="dialog" class="modal-content" id="editForm">
+      <h3>Customize Gesture Phrase</h3>
+      <p class="modal-gesture-preview" id="editGestureTitle"></p>
+      <label class="field">
+        <span>Spoken Phrase</span>
+        <input type="text" id="editPhraseInput" required maxlength="140" placeholder="Enter what this gesture should say..." />
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="cancelEditBtn" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Phrase</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
